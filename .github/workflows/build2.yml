@@ -1,3 +1,4 @@
+
 name: Build APK
 
 on:
@@ -17,11 +18,118 @@ jobs:
         with:
           channel: 'stable'
       - run: |
-          unzip Hello-World.zip
-          cd Hello-World
-          flutter pub get
+          flutter create dialerapp
+          cat << 'EOF' > dialerapp/lib/main.dart
+          import 'package:flutter/material.dart';
+
+          void main() => runApp(const MaterialApp(
+            debugShowCheckedModeBanner: false,
+            home: SimpleDialer(),
+          ));
+
+          class SimpleDialer extends StatefulWidget {
+            const SimpleDialer({super.key});
+
+            @override
+            State<SimpleDialer> createState() => _SimpleDialerState();
+          }
+
+          class _SimpleDialerState extends State<SimpleDialer> {
+            String _enteredNumber = "";
+
+            void _numClick(String text) {
+              setState(() { _enteredNumber += text; });
+            }
+
+            void _backspace() {
+              if (_enteredNumber.isNotEmpty) {
+                setState(() { _enteredNumber = _enteredNumber.substring(0, _enteredNumber.length - 1); });
+              }
+            }
+
+            @override
+            Widget build(BuildContext context) {
+              final List<String> buttons = ['1','2','3','4','5','6','7','8','9','*','0','#'];
+
+              return Scaffold(
+                backgroundColor: const Color(0xFF121212),
+                appBar: AppBar(
+                  title: const Text('My Custom Dialer'),
+                  backgroundColor: const Color(0xFF1F1F1F),
+                  centerTitle: true,
+                ),
+                body: SafeArea(
+                  child: SingleChildScrollView(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Container(
+                          alignment: Alignment.bottomRight,
+                          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+                          height: 80,
+                          child: Text(
+                            _enteredNumber,
+                            style: const TextStyle(fontSize: 36, fontWeight: FontWeight.bold, color: Colors.white),
+                          ),
+                        ),
+                        const Divider(color: Colors.white24),
+                        GridView.builder(
+                          shrinkWrap: true,
+                          physics: const NeverScrollableScrollPhysics(),
+                          itemCount: buttons.length,
+                          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                            crossAxisCount: 3, 
+                            childAspectRatio: 1.5,
+                          ),
+                          itemBuilder: (context, index) {
+                            return Padding(
+                              padding: const EdgeInsets.all(6.0),
+                              child: InkWell(
+                                onTap: () => _numClick(buttons[index]),
+                                child: CircleAvatar(
+                                  backgroundColor: const Color(0xFF2A2A2A),
+                                  child: Text(
+                                    buttons[index], 
+                                    style: const TextStyle(fontSize: 22, color: Colors.white),
+                                  ),
+                                ),
+                              ),
+                            );
+                          },
+                        ),
+                        Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 30),
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                            children: [
+                              const SizedBox(width: 48),
+                              FloatingActionButton(
+                                backgroundColor: Colors.green,
+                                onPressed: () {
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    SnackBar(content: Text('ডায়াল করা হচ্ছে: $_enteredNumber')),
+                                  );
+                                },
+                                child: const Icon(Icons.call, color: Colors.white),
+                              ),
+                              IconButton(
+                                icon: const Icon(Icons.backspace_outlined, color: Colors.redAccent),
+                                onPressed: _backspace,
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              );
+            }
+          }
+          EOF
+          cd dialerapp
           flutter build apk --release
       - uses: actions/upload-artifact@v4
         with:
           name: dialer-apk
-          path: Hello-World/build/app/outputs/flutter-apk/app-release.apk
+          path: dialerapp/build/app/outputs/flutter-apk/app-release.apk
