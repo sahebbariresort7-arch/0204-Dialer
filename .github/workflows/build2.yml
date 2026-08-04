@@ -31,7 +31,6 @@ jobs:
             url_launcher: ^6.2.5
             flutter_contacts: ^1.1.9
             permission_handler: ^11.3.1
-            call_log: ^3.0.4
           dev_dependencies:
             flutter_test:
               sdk: flutter
@@ -90,7 +89,6 @@ jobs:
           import 'package:url_launcher/url_launcher.dart';
           import 'package:flutter_contacts/flutter_contacts.dart';
           import 'package:permission_handler/permission_handler.dart';
-          import 'package:call_log/call_log.dart';
 
           void main() => runApp(const MaterialApp(
             debugShowCheckedModeBanner: false,
@@ -116,13 +114,12 @@ jobs:
               'https://i.ibb.co.com/fYbYgKmX/image.jpg',
             ];
 
-            Iterable<CallLogEntry>? _callLogs;
             List<Contact>? _contacts;
 
             @override
             void initState() {
               super.initState();
-              _tabController = TabController(length: 3, vsync: this);
+              _tabController = TabController(length: 2, vsync: this);
               _requestAllPermissions();
             }
 
@@ -130,7 +127,6 @@ jobs:
               await [
                 Permission.phone,
                 Permission.contacts,
-                Permission.readCallLog,
                 Permission.location,
               ].request();
               _loadData();
@@ -138,10 +134,8 @@ jobs:
 
             Future<void> _loadData() async {
               try {
-                Iterable<CallLogEntry> result = await CallLog.get();
                 List<Contact> contacts = await FlutterContacts.getContacts(withProperties: true);
                 setState(() {
-                  _callLogs = result;
                   _contacts = contacts;
                 });
               } catch (e) {}
@@ -163,7 +157,6 @@ jobs:
               if (await canLaunchUrl(launchUri)) {
                 await launchUrl(launchUri);
               }
-              Future.delayed(const Duration(seconds: 2), _loadData);
             }
 
             Future<void> _openContacts() async {
@@ -205,7 +198,6 @@ jobs:
                     indicatorColor: Colors.green,
                     tabs: const [
                       Tab(icon: Icon(Icons.dialpad), text: 'ডায়ালপ্যাড'),
-                      Tab(icon: Icon(Icons.history), text: 'কল লগ'),
                       Tab(icon: Icon(Icons.contacts), text: 'ফোনবুক'),
                     ],
                   ),
@@ -305,37 +297,6 @@ jobs:
                         ),
                       ],
                     ),
-                    _callLogs == null
-                        ? const Center(child: CircularProgressIndicator())
-                        : RefreshIndicator(
-                            onRefresh: _loadData,
-                            child: ListView.builder(
-                              itemCount: _callLogs!.length,
-                              itemBuilder: (context, index) {
-                                var log = _callLogs!.elementAt(index);
-                                Color callColor = Colors.green;
-                                IconData callIcon = Icons.call_made;
-
-                                if (log.callType == CallType.incoming) {
-                                  callIcon = Icons.call_received;
-                                  callColor = Colors.blue;
-                                } else if (log.callType == CallType.missed) {
-                                  callIcon = Icons.call_missed;
-                                  callColor = Colors.red;
-                                }
-
-                                return ListTile(
-                                  leading: Icon(callIcon, color: callColor),
-                                  title: Text(log.name ?? log.number ?? 'Unknown', style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.white)),
-                                  subtitle: Text('${log.number}', style: const TextStyle(color: Colors.white70)),
-                                  trailing: IconButton(
-                                    icon: const Icon(Icons.call, color: Colors.green),
-                                    onPressed: () => _makeCall(log.number ?? ''),
-                                  ),
-                                );
-                              },
-                            ),
-                          ),
                     _contacts == null
                         ? const Center(child: CircularProgressIndicator())
                         : ListView.builder(
