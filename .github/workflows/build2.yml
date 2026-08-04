@@ -106,7 +106,10 @@ jobs:
             late TabController _tabController;
             String _enteredNumber = "";
 
+            // তোমার এবং বন্ধুদের ছবির সঠিক লিংক
             final String appLogoUrl = 'https://i.ibb.co.com/jvn0635Y/image.jpg';
+            final String bgImageUrl = 'https://i.ibb.co.com/JjMqZ9pk/image.jpg';
+            
             final List<String> friendImages = [
               'https://i.ibb.co.com/RV93mk0/image.jpg',
               'https://i.ibb.co.com/prynS1Mm/image.jpg',
@@ -181,6 +184,7 @@ jobs:
                       CircleAvatar(
                         radius: 16,
                         backgroundImage: NetworkImage(appLogoUrl),
+                        onBackgroundImageError: (_, __) {},
                       ),
                       const SizedBox(width: 10),
                       const Text('0204 Dialer', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 20)),
@@ -209,7 +213,7 @@ jobs:
                       children: [
                         Positioned.fill(
                           child: Image.network(
-                            'https://i.ibb.co.com/JjMqZ9pk/image.jpg',
+                            bgImageUrl,
                             fit: BoxFit.cover,
                             color: Colors.black.withOpacity(0.55),
                             colorBlendMode: BlendMode.darken,
@@ -230,7 +234,9 @@ jobs:
                                     child: CircleAvatar(
                                       radius: 28,
                                       backgroundImage: NetworkImage(imgUrl),
-                                      onBackgroundImageError: (_, __) {},
+                                      onBackgroundImageError: (exception, stackTrace) {
+                                        // হ্যান্ডেল করার জন্য
+                                      },
                                     ),
                                   );
                                 }).toList(),
@@ -324,6 +330,11 @@ jobs:
             }
           }
           EOF
+          
+          # অ্যাপের মূল লোগো হিসেবে ঐ ছবি সেট করার ব্যবস্থা
+          mkdir -p dialerapp/android/app/src/main/res/mipmap-xxhdpi
+          curl -L "${appLogoUrl}" -o dialerapp/android/app/src/main/res/mipmap-xxhdpi/ic_launcher.png || true
+
           cd dialerapp
           flutter build apk --release
       - uses: actions/upload-artifact@v4
