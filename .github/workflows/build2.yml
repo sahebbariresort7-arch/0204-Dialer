@@ -107,14 +107,14 @@ jobs:
             String _enteredNumber = "";
 
             // তোমার এবং বন্ধুদের ছবির সঠিক লিংক
-            final String appLogoUrl = 'https://i.ibb.co.com/jvn0635Y/image.jpg';
-            final String bgImageUrl = 'https://i.ibb.co.com/JjMqZ9pk/image.jpg';
+            final String appLogoUrl = 'https://ibb.co.com/DfFqp2Q4g';
+            final String bgImageUrl = 'https://ibb.co.com/zV2d5Br4';
             
             final List<String> friendImages = [
-              'https://i.ibb.co.com/RV93mk0/image.jpg',
-              'https://i.ibb.co.com/prynS1Mm/image.jpg',
-              'https://i.ibb.co.com/wZvbKxZZ/image.jpg',
-              'https://i.ibb.co.com/fYbYgKmX/image.jpg',
+              'https://ibb.co.com/qL4p8s9t',
+              'https://ibb.co.com/KjzyLR03',
+              'https://ibb.co.com/cKGYMpz1',
+              'https://ibb.co.com/ZRFSFC6V',
             ];
 
             List<Contact>? _contacts;
