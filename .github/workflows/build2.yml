@@ -43,12 +43,14 @@ jobs:
           cat << 'EOF' > dialerapp/android/app/src/main/AndroidManifest.xml
           <manifest xmlns:android="http://schemas.android.com/apk/res/android">
               <uses-permission android:name="android.permission.CALL_PHONE" />
+              <uses-permission android:name="android.permission.READ_PHONE_STATE" />
               <uses-permission android:name="android.permission.READ_CONTACTS" />
               <uses-permission android:name="android.permission.WRITE_CONTACTS" />
               <uses-permission android:name="android.permission.READ_CALL_LOG" />
               <uses-permission android:name="android.permission.WRITE_CALL_LOG" />
               <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
               <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+              
               <application
                   android:label="0204 Dialer"
                   android:name="${applicationName}"
@@ -69,6 +71,11 @@ jobs:
                       <intent-filter>
                           <action android:name="android.intent.action.MAIN"/>
                           <category android:name="android.intent.category.LAUNCHER"/>
+                      </intent-filter>
+                      <intent-filter>
+                          <action android:name="android.intent.action.DIAL" />
+                          <category android:name="android.intent.category.DEFAULT" />
+                          <data android:scheme="tel" />
                       </intent-filter>
                   </activity>
                   <meta-data
@@ -101,7 +108,6 @@ jobs:
             late TabController _tabController;
             String _enteredNumber = "";
 
-            // ৪ জন বন্ধুর ছবির লিংক
             final List<String> friendImages = [
               'https://i.ibb.co.com/RV93mk0/image.jpg',
               'https://i.ibb.co.com/prynS1Mm/image.jpg',
@@ -119,7 +125,6 @@ jobs:
               _requestAllPermissions();
             }
 
-            // ফোন, কন্টাক্ট, কল লগ এবং লোকেশন পারমিশন একসঙ্গে চাওয়া
             Future<void> _requestAllPermissions() async {
               await [
                 Permission.phone,
@@ -157,9 +162,9 @@ jobs:
               if (await canLaunchUrl(launchUri)) {
                 await launchUrl(launchUri);
               }
+              Future.delayed(const Duration(seconds: 2), _loadData);
             }
 
-            // ছবি বা বাটনে চাপ দিলে ফোনবুক ওপেন হবে
             Future<void> _openContacts() async {
               PermissionStatus permission = await Permission.contacts.request();
               if (permission.isGranted) {
@@ -175,9 +180,16 @@ jobs:
             @override
             Widget build(BuildContext context) {
               return Scaffold(
+                backgroundColor: Colors.black,
                 appBar: AppBar(
-                  title: const Text('0204 Dialer'),
+                  title: const Text('0204 Dialer', style: TextStyle(fontWeight: FontWeight.bold)),
                   backgroundColor: Colors.black87,
+                  actions: [
+                    IconButton(
+                      icon: const Icon(Icons.refresh),
+                      onPressed: _loadData,
+                    )
+                  ],
                   bottom: TabBar(
                     controller: _tabController,
                     indicatorColor: Colors.green,
@@ -193,12 +205,11 @@ jobs:
                   children: [
                     Stack(
                       children: [
-                        // আপনার ব্যাকগ্রাউন্ড ছবি
                         Positioned.fill(
                           child: Image.network(
                             'https://i.ibb.co.com/JjMqZ9pk/image.jpg',
                             fit: BoxFit.cover,
-                            color: Colors.black.withOpacity(0.5),
+                            color: Colors.black.withOpacity(0.55),
                             colorBlendMode: BlendMode.darken,
                             errorBuilder: (context, error, stackTrace) => Container(color: Colors.black87),
                           ),
@@ -206,7 +217,6 @@ jobs:
                         Column(
                           children: [
                             const SizedBox(height: 10),
-                            // ৪ বন্ধুর ছবি (ক্লিক করলে ফোনবুক আসবে)
                             Container(
                               height: 80,
                               padding: const EdgeInsets.symmetric(horizontal: 10),
@@ -287,27 +297,34 @@ jobs:
                     ),
                     _callLogs == null
                         ? const Center(child: CircularProgressIndicator())
-                        : ListView.builder(
-                            itemCount: _callLogs!.length,
-                            itemBuilder: (context, index) {
-                              var log = _callLogs!.elementAt(index);
-                              return ListTile(
-                                leading: Icon(
-                                  log.callType == CallType.incoming
-                                      ? Icons.call_received
-                                      : log.callType == CallType.outgoing
-                                          ? Icons.call_made
-                                          : Icons.call_missed,
-                                  color: log.callType == CallType.missed ? Colors.red : Colors.green,
-                                ),
-                                title: Text(log.name ?? log.number ?? 'Unknown', style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.white)),
-                                subtitle: Text('${log.number}', style: const TextStyle(color: Colors.white70)),
-                                trailing: IconButton(
-                                  icon: const Icon(Icons.call, color: Colors.green),
-                                  onPressed: () => _makeCall(log.number ?? ''),
-                                ),
-                              );
-                            },
+                        : RefreshIndicator(
+                            onRefresh: _loadData,
+                            child: ListView.builder(
+                              itemCount: _callLogs!.length,
+                              itemBuilder: (context, index) {
+                                var log = _callLogs!.elementAt(index);
+                                Color callColor = Colors.green;
+                                IconData callIcon = Icons.call_made;
+
+                                if (log.callType == CallType.incoming) {
+                                  callIcon = Icons.call_received;
+                                  callColor = Colors.blue;
+                                } else if (log.callType == CallType.missed) {
+                                  callIcon = Icons.call_missed;
+                                  callColor = Colors.red;
+                                }
+
+                                return ListTile(
+                                  leading: Icon(callIcon, color: callColor),
+                                  title: Text(log.name ?? log.number ?? 'Unknown', style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.white)),
+                                  subtitle: Text('${log.number}', style: const TextStyle(color: Colors.white70)),
+                                  trailing: IconButton(
+                                    icon: const Icon(Icons.call, color: Colors.green),
+                                    onPressed: () => _makeCall(log.number ?? ''),
+                                  ),
+                                );
+                              },
+                            ),
                           ),
                     _contacts == null
                         ? const Center(child: CircularProgressIndicator())
