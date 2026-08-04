@@ -20,7 +20,7 @@ jobs:
           flutter create dialerapp
           cat << 'EOF' > dialerapp/pubspec.yaml
           name: dialerapp
-          description: 0204 Dialer app.
+          description: Real 0204 Dialer app.
           publish_to: 'none'
           version: 1.0.0+1
           environment:
@@ -108,13 +108,12 @@ jobs:
             late TabController _tabController;
             String _enteredNumber = "";
 
-            // অ্যাপ লোগো এবং ৪ জন বন্ধুর ছবির ডাইরেক্ট লিংক
             final String appLogoUrl = 'https://i.ibb.co.com/jvn0635Y/image.jpg';
             final List<String> friendImages = [
-              'https://i.ibb.co.com/RV93mk0/image.jpg', // বন্ধু ১
-              'https://i.ibb.co.com/prynS1Mm/image.jpg', // বন্ধু ২
-              'https://i.ibb.co.com/wZvbKxZZ/image.jpg', // বন্ধু ৩
-              'https://i.ibb.co.com/fYbYgKmX/image.jpg', // বন্ধু ৪
+              'https://i.ibb.co.com/RV93mk0/image.jpg',
+              'https://i.ibb.co.com/prynS1Mm/image.jpg',
+              'https://i.ibb.co.com/wZvbKxZZ/image.jpg',
+              'https://i.ibb.co.com/fYbYgKmX/image.jpg',
             ];
 
             Iterable<CallLogEntry>? _callLogs;
@@ -216,7 +215,6 @@ jobs:
                   children: [
                     Stack(
                       children: [
-                        // ডায়ালের ব্যাকগ্রাউন্ডে আপনার ছবি
                         Positioned.fill(
                           child: Image.network(
                             'https://i.ibb.co.com/JjMqZ9pk/image.jpg',
@@ -229,7 +227,6 @@ jobs:
                         Column(
                           children: [
                             const SizedBox(height: 10),
-                            // ওপরের সারিতে ৪ বন্ধুর ছবি
                             Container(
                               height: 80,
                               padding: const EdgeInsets.symmetric(horizontal: 10),
