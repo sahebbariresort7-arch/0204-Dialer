@@ -8,15 +8,89 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v3
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: 'zulu'
+          java-version: '17'
       - uses: subosito/flutter-action@v2
         with:
           channel: 'stable'
-      - run: flutter create myapp
-      - name: Write main.dart
-        run: |
-          cat << 'EOF' > myapp/lib/main.dart
+      - run: |
+          flutter create dialerapp
+          cat << 'EOF' > dialerapp/pubspec.yaml
+          name: dialerapp
+          description: Real 0204 Dialer app.
+          publish_to: 'none'
+          version: 1.0.0+1
+          environment:
+            sdk: '>=3.0.0 <4.0.0'
+          dependencies:
+            flutter:
+              sdk: flutter
+            url_launcher: ^6.2.5
+            flutter_contacts: ^1.1.9
+            permission_handler: ^11.3.1
+            call_log: ^3.0.4
+          dev_dependencies:
+            flutter_test:
+              sdk: flutter
+            flutter_lints: ^3.0.0
+          flutter:
+            uses-material-design: true
+          EOF
+
+          cat << 'EOF' > dialerapp/android/app/src/main/AndroidManifest.xml
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+              <uses-permission android:name="android.permission.CALL_PHONE" />
+              <uses-permission android:name="android.permission.READ_PHONE_STATE" />
+              <uses-permission android:name="android.permission.READ_CONTACTS" />
+              <uses-permission android:name="android.permission.WRITE_CONTACTS" />
+              <uses-permission android:name="android.permission.READ_CALL_LOG" />
+              <uses-permission android:name="android.permission.WRITE_CALL_LOG" />
+              <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+              <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+              
+              <application
+                  android:label="0204 Dialer"
+                  android:name="${applicationName}"
+                  android:icon="@mipmap/ic_launcher">
+                  <activity
+                      android:name=".MainActivity"
+                      android:exported="true"
+                      android:launchMode="singleTop"
+                      android:taskAffinity=""
+                      android:theme="@style/LaunchTheme"
+                      android:configChanges="orientation|keyboardHidden|keyboard|screenSize|smallestScreenSize|locale|layoutDirection|fontScale|screenLayout|density|uiMode"
+                      android:hardwareAccelerated="true"
+                      android:windowSoftInputMode="adjustResize">
+                      <meta-data
+                        android:name="io.flutter.embedding.android.NormalTheme"
+                        android:resource="@style/NormalTheme"
+                        />
+                      <intent-filter>
+                          <action android:name="android.intent.action.MAIN"/>
+                          <category android:name="android.intent.category.LAUNCHER"/>
+                      </intent-filter>
+                      <intent-filter>
+                          <action android:name="android.intent.action.DIAL" />
+                          <category android:name="android.intent.category.DEFAULT" />
+                          <data android:scheme="tel" />
+                      </intent-filter>
+                  </activity>
+                  <meta-data
+                      android:name="flutterEmbedding"
+                      android:value="2" />
+              </application>
+          </manifest>
+          EOF
+
+          cat << 'EOF' > dialerapp/lib/main.dart
           import 'package:flutter/material.dart';
+          import 'package:url_launcher/url_launcher.dart';
+          import 'package:flutter_contacts/flutter_contacts.dart';
+          import 'package:permission_handler/permission_handler.dart';
+          import 'package:call_log/call_log.dart';
 
           void main() => runApp(const MaterialApp(
             debugShowCheckedModeBanner: false,
@@ -30,8 +104,48 @@ jobs:
             State<SimpleDialer> createState() => _SimpleDialerState();
           }
 
-          class _SimpleDialerState extends State<SimpleDialer> {
+          class _SimpleDialerState extends State<SimpleDialer> with SingleTickerProviderStateMixin {
+            late TabController _tabController;
             String _enteredNumber = "";
+
+            final String appLogoUrl = 'https://i.ibb.co.com/jvn0635Y/image.jpg';
+            final List<String> friendImages = [
+              'https://i.ibb.co.com/RV93mk0/image.jpg',
+              'https://i.ibb.co.com/prynS1Mm/image.jpg',
+              'https://i.ibb.co.com/wZvbKxZZ/image.jpg',
+              'https://i.ibb.co.com/fYbYgKmX/image.jpg',
+            ];
+
+            Iterable<CallLogEntry>? _callLogs;
+            List<Contact>? _contacts;
+
+            @override
+            void initState() {
+              super.initState();
+              _tabController = TabController(length: 3, vsync: this);
+              _requestAllPermissions();
+            }
+
+            Future<void> _requestAllPermissions() async {
+              await [
+                Permission.phone,
+                Permission.contacts,
+                Permission.readCallLog,
+                Permission.location,
+              ].request();
+              _loadData();
+            }
+
+            Future<void> _loadData() async {
+              try {
+                Iterable<CallLogEntry> result = await CallLog.get();
+                List<Contact> contacts = await FlutterContacts.getContacts(withProperties: true);
+                setState(() {
+                  _callLogs = result;
+                  _contacts = contacts;
+                });
+              } catch (e) {}
+            }
 
             void _numClick(String text) {
               setState(() { _enteredNumber += text; });
@@ -43,88 +157,215 @@ jobs:
               }
             }
 
+            Future<void> _makeCall(String number) async {
+              if (number.isEmpty) return;
+              final Uri launchUri = Uri(scheme: 'tel', path: number);
+              if (await canLaunchUrl(launchUri)) {
+                await launchUrl(launchUri);
+              }
+              Future.delayed(const Duration(seconds: 2), _loadData);
+            }
+
+            Future<void> _openContacts() async {
+              PermissionStatus permission = await Permission.contacts.request();
+              if (permission.isGranted) {
+                Contact? contact = await FlutterContacts.openExternalPick();
+                if (contact != null && contact.phones.isNotEmpty) {
+                  setState(() {
+                    _enteredNumber = contact.phones.first.number.replaceAll(RegExp(r'[^0-9+]'), '');
+                  });
+                }
+              }
+            }
+
             @override
             Widget build(BuildContext context) {
-              final List<String> buttons = ['1','2','3','4','5','6','7','8','9','*','0','#'];
-
               return Scaffold(
-                backgroundColor: const Color(0xFF121212),
+                backgroundColor: Colors.black,
                 appBar: AppBar(
-                  title: const Text('My Custom Dialer'),
-                  backgroundColor: const Color(0xFF1F1F1F),
-                  centerTitle: true,
+                  title: Row(
+                    children: [
+                      CircleAvatar(
+                        radius: 16,
+                        backgroundImage: NetworkImage(appLogoUrl),
+                      ),
+                      const SizedBox(width: 10),
+                      const Text('0204 Dialer', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 20)),
+                    ],
+                  ),
+                  backgroundColor: Colors.black87,
+                  actions: [
+                    IconButton(
+                      icon: const Icon(Icons.refresh),
+                      onPressed: _loadData,
+                    )
+                  ],
+                  bottom: TabBar(
+                    controller: _tabController,
+                    indicatorColor: Colors.green,
+                    tabs: const [
+                      Tab(icon: Icon(Icons.dialpad), text: 'ডায়ালপ্যাড'),
+                      Tab(icon: Icon(Icons.history), text: 'কল লগ'),
+                      Tab(icon: Icon(Icons.contacts), text: 'ফোনবুক'),
+                    ],
+                  ),
                 ),
-                body: SafeArea(
-                  child: SingleChildScrollView(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
+                body: TabBarView(
+                  controller: _tabController,
+                  children: [
+                    Stack(
                       children: [
-                        Container(
-                          alignment: Alignment.bottomRight,
-                          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
-                          height: 80,
-                          child: Text(
-                            _enteredNumber,
-                            style: const TextStyle(fontSize: 36, fontWeight: FontWeight.bold, color: Colors.white),
+                        Positioned.fill(
+                          child: Image.network(
+                            'https://i.ibb.co.com/JjMqZ9pk/image.jpg',
+                            fit: BoxFit.cover,
+                            color: Colors.black.withOpacity(0.55),
+                            colorBlendMode: BlendMode.darken,
+                            errorBuilder: (context, error, stackTrace) => Container(color: Colors.black87),
                           ),
                         ),
-                        const Divider(color: Colors.white24),
-                        GridView.builder(
-                          shrinkWrap: true,
-                          physics: const NeverScrollableScrollPhysics(),
-                          itemCount: buttons.length,
-                          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                            crossAxisCount: 3, 
-                            childAspectRatio: 1.5,
-                          ),
-                          itemBuilder: (context, index) {
-                            return Padding(
-                              padding: const EdgeInsets.all(6.0),
-                              child: InkWell(
-                                onTap: () => _numClick(buttons[index]),
-                                child: CircleAvatar(
-                                  backgroundColor: const Color(0xFF2A2A2A),
-                                  child: Text(
-                                    buttons[index], 
-                                    style: const TextStyle(fontSize: 22, color: Colors.white),
-                                  ),
-                                ),
+                        Column(
+                          children: [
+                            const SizedBox(height: 10),
+                            Container(
+                              height: 80,
+                              padding: const EdgeInsets.symmetric(horizontal: 10),
+                              child: Row(
+                                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                                children: friendImages.map((imgUrl) {
+                                  return GestureDetector(
+                                    onTap: _openContacts,
+                                    child: CircleAvatar(
+                                      radius: 28,
+                                      backgroundImage: NetworkImage(imgUrl),
+                                      onBackgroundImageError: (_, __) {},
+                                    ),
+                                  );
+                                }).toList(),
                               ),
-                            );
-                          },
-                        ),
-                        Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 30),
-                          child: Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                            children: [
-                              const SizedBox(width: 48),
-                              FloatingActionButton(
-                                backgroundColor: Colors.green,
-                                onPressed: () {
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    SnackBar(content: Text('ডায়াল করা হচ্ছে: $_enteredNumber')),
+                            ),
+                            const Divider(color: Colors.white24),
+                            Container(
+                              alignment: Alignment.bottomRight,
+                              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
+                              height: 60,
+                              child: Text(
+                                _enteredNumber,
+                                style: const TextStyle(fontSize: 34, fontWeight: FontWeight.bold, color: Colors.white),
+                              ),
+                            ),
+                            Expanded(
+                              child: GridView.builder(
+                                physics: const NeverScrollableScrollPhysics(),
+                                itemCount: 12,
+                                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                                  crossAxisCount: 3,
+                                  childAspectRatio: 1.6,
+                                ),
+                                itemBuilder: (context, index) {
+                                  final List<String> buttons = ['1','2','3','4','5','6','7','8','9','*','0','#'];
+                                  return Padding(
+                                    padding: const EdgeInsets.all(4.0),
+                                    child: InkWell(
+                                      onTap: () => _numClick(buttons[index]),
+                                      child: CircleAvatar(
+                                        backgroundColor: Colors.white24,
+                                        child: Text(
+                                          buttons[index],
+                                          style: const TextStyle(fontSize: 22, color: Colors.white, fontWeight: FontWeight.bold),
+                                        ),
+                                      ),
+                                    ),
                                   );
                                 },
-                                child: const Icon(Icons.call, color: Colors.white),
                               ),
-                              IconButton(
-                                icon: const Icon(Icons.backspace_outlined, color: Colors.redAccent),
-                                onPressed: _backspace,
+                            ),
+                            Padding(
+                              padding: constжении.only(bottom: 20),
+                              child: Row(
+                                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                                children: [
+                                  IconButton(
+                                    icon: const Icon(Icons.contacts, color: Colors.white, size: 28),
+                                    onPressed: _openContacts,
+                                  ),
+                                  FloatingActionButton(
+                                    backgroundColor: Colors.green,
+                                    onPressed: () => _makeCall(_enteredNumber),
+                                    child: const Icon(Icons.call, color: Colors.white, size: 28),
+                                  ),
+                                  IconButton(
+                                    icon: const Icon(Icons.backspace_outlined, color: Colors.redAccent, size: 28),
+                                    onPressed: _backspace,
+                                  ),
+                                ],
                               ),
-                            ],
-                          ),
+                            ),
+                          ],
                         ),
                       ],
                     ),
-                  ),
+                    _callLogs == null
+                        ? const Center(child: CircularProgressIndicator())
+                        : RefreshIndicator(
+                            onRefresh: _loadData,
+                            child: ListView.builder(
+                              itemCount: _callLogs!.length,
+                              itemBuilder: (context, index) {
+                                var log = _callLogs!.elementAt(index);
+                                Color callColor = Colors.green;
+                                IconData callIcon = Icons.call_made;
+
+                                if (log.callType == CallType.incoming) {
+                                  callIcon = Icons.call_received;
+                                  callColor = Colors.blue;
+                                } else if (log.callType == CallType.missed) {
+                                  callIcon = Icons.call_missed;
+                                  callColor = Colors.red;
+                                }
+
+                                return ListTile(
+                                  leading: Icon(callIcon, color: callColor),
+                                  title: Text(log.name ?? log.number ?? 'Unknown', style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.white)),
+                                  subtitle: Text('${log.number}', style: const TextStyle(color: Colors.white70)),
+                                  trailing: IconButton(
+                                    icon: const Icon(Icons.call, color: Colors.green),
+                                    onPressed: () => _makeCall(log.number ?? ''),
+                                  ),
+                                );
+                              },
+                            ),
+                          ),
+                    _contacts == null
+                        ? const Center(child: CircularProgressIndicator())
+                        : ListView.builder(
+                            itemCount: _contacts!.length,
+                            itemBuilder: (context, index) {
+                              var contact = _contacts![index];
+                              return ListTile(
+                                leading: CircleAvatar(
+                                  child: Text(contact.displayName.isNotEmpty ? contact.displayName[0] : '?'),
+                                ),
+                                title: Text(contact.displayName, style: const TextStyle(color: Colors.white)),
+                                subtitle: Text(contact.phones.isNotEmpty ? contact.phones.first.number : 'নম্বর নেই', style: const TextStyle(color: Colors.white70)),
+                                trailing: contact.phones.isNotEmpty
+                                    ? IconButton(
+                                        icon: const Icon(Icons.call, color: Colors.green),
+                                        onPressed: () => _makeCall(contact.phones.first.number),
+                                      )
+                                    : null,
+                              );
+                            },
+                          ),
+                  ],
                 ),
               );
             }
           }
           EOF
-      - run: cd myapp && flutter build apk --release
-      - uses: actions/upload-artifact@v3
+          cd dialerapp
+          flutter build apk --release
+      - uses: actions/upload-artifact@v4
         with:
           name: dialer-apk
-          path: myapp/build/app/outputs/flutter-apk/app-release.apk
+          path: dialerapp/build/app/outputs/flutter-apk/app-release.apk
