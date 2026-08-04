@@ -108,11 +108,13 @@ jobs:
             late TabController _tabController;
             String _enteredNumber = "";
 
+            // অ্যাপ লোগো এবং ৪ জন বন্ধুর ছবির ডাইরেক্ট লিংক
+            final String appLogoUrl = 'https://i.ibb.co.com/jvn0635Y/image.jpg';
             final List<String> friendImages = [
-              'https://i.ibb.co.com/RV93mk0/image.jpg',
-              'https://i.ibb.co.com/prynS1Mm/image.jpg',
-              'https://i.ibb.co.com/wZvbKxZZ/image.jpg',
-              'https://i.ibb.co.com/fYbYgKmX/image.jpg',
+              'https://i.ibb.co.com/RV93mk0/image.jpg', // বন্ধু ১
+              'https://i.ibb.co.com/prynS1Mm/image.jpg', // বন্ধু ২
+              'https://i.ibb.co.com/wZvbKxZZ/image.jpg', // বন্ধু ৩
+              'https://i.ibb.co.com/fYbYgKmX/image.jpg', // বন্ধু ৪
             ];
 
             Iterable<CallLogEntry>? _callLogs;
@@ -182,7 +184,16 @@ jobs:
               return Scaffold(
                 backgroundColor: Colors.black,
                 appBar: AppBar(
-                  title: const Text('0204 Dialer', style: TextStyle(fontWeight: FontWeight.bold)),
+                  title: Row(
+                    children: [
+                      CircleAvatar(
+                        radius: 16,
+                        backgroundImage: NetworkImage(appLogoUrl),
+                      ),
+                      const SizedBox(width: 10),
+                      const Text('0204 Dialer', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 20)),
+                    ],
+                  ),
                   backgroundColor: Colors.black87,
                   actions: [
                     IconButton(
@@ -205,6 +216,7 @@ jobs:
                   children: [
                     Stack(
                       children: [
+                        // ডায়ালের ব্যাকগ্রাউন্ডে আপনার ছবি
                         Positioned.fill(
                           child: Image.network(
                             'https://i.ibb.co.com/JjMqZ9pk/image.jpg',
@@ -217,6 +229,7 @@ jobs:
                         Column(
                           children: [
                             const SizedBox(height: 10),
+                            // ওপরের সারিতে ৪ বন্ধুর ছবি
                             Container(
                               height: 80,
                               padding: const EdgeInsets.symmetric(horizontal: 10),
